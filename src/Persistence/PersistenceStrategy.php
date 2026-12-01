@@ -18,12 +18,23 @@ use Zenstruck\Foundry\Persistence\Relationship\RelationshipMetadata;
  *
  * @internal
  */
-abstract class PersistenceStrategy
+abstract class PersistenceStrategy implements PersistenceAdapter
 {
     /**
-     * @param class-string $class
+     * Never called: Foundry persists and flushes separately, so that flush_after() can batch writes.
      */
-    abstract public function supports(string $class): bool;
+    final public function save(object $object): void
+    {
+        throw new \LogicException('A persistence strategy saves through persist() and flush().');
+    }
+
+    /**
+     * Never called, like save().
+     */
+    final public function delete(object $object): void
+    {
+        throw new \LogicException('A persistence strategy deletes through remove() and flush().');
+    }
 
     abstract public function persist(object $object): void;
 
@@ -40,26 +51,17 @@ abstract class PersistenceStrategy
 
     abstract public function detach(object $object): void;
 
-    /**
-     * @template T of object
-     *
-     * @param class-string<T>      $class
-     * @param array<string, mixed> $id
-     *
-     * @return T|null
-     */
-    abstract public function find(string $class, array $id): ?object;
+    public function isPersisted(object $object): bool
+    {
+        // prevents doctrine to use its cache and think the object is persisted
+        if ($this->isScheduledForInsert($object)) {
+            return false;
+        }
 
-    /**
-     * @template T of object
-     *
-     * @param class-string<T>              $class
-     * @param array<string, mixed>         $criteria
-     * @param array<string, string>|null   $orderBy
-     *
-     * @return list<T>
-     */
-    abstract public function findBy(string $class, array $criteria, ?array $orderBy = null, ?int $limit = null, ?int $offset = null): array;
+        $id = $this->getIdentifierValues($object);
+
+        return $id && null !== $this->find($object::class, $id);
+    }
 
     /**
      * @param class-string $parent
