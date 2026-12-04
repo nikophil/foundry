@@ -118,6 +118,7 @@ final class CustomPersistenceStrategy extends PersistenceStrategy
 
     public function refresh(object $object): void
     {
+        throw new \LogicException(\sprintf('"%s" cannot be refreshed: it is persisted by a %s.', $object::class, PersistenceAdapter::class));
     }
 
     public function detach(object $object): void

@@ -73,7 +73,13 @@ abstract class DoctrinePersistenceStrategy extends PersistenceStrategy implement
 
     public function refresh(object $object): void
     {
-        $this->objectManagerFor($object::class)->refresh($object);
+        try {
+            $this->objectManagerFor($object::class)->refresh($object);
+        } catch (\LogicException|\Error) {
+            // prevent entities/documents with readonly properties to create an error
+            // LogicException is for ORM / Error is for ODM
+            // @see https://github.com/doctrine/orm/issues/9505
+        }
     }
 
     public function detach(object $object): void
